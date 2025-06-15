@@ -23,6 +23,11 @@ import { Plus, Trash2, WalletIcon } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog'
 import { Label } from './ui/label'
 import { Input } from './ui/input'
+import { toast } from 'sonner'
+import { Connection, clusterApiUrl } from "@solana/web3.js";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
+import { useSolanaNetwork } from '@/lib/providers'
+import { WalletAdapterNetwork } from '@solana/wallet-adapter-base'
 
 interface Wallet {
   id: string
@@ -30,6 +35,12 @@ interface Wallet {
   address: string
   balance: number
 }
+
+const NETWORKS = [
+  { label: "Devnet", value: "devnet" },
+  { label: "Testnet", value: "testnet" },
+  { label: "Mainnet", value: "mainnet-beta" },
+];
 
 const AppSidebar = () => {
       const [wallets, setWallets] = React.useState<Wallet[]>([
@@ -53,6 +64,8 @@ const AppSidebar = () => {
     const [transferAddress, setTransferAddress] = React.useState("")
     const [airdropAmount, setAirdropAmount] = React.useState("")
     const [isAddWalletOpen, setIsAddWalletOpen] = React.useState(false)
+    const [selectedNetwork, setSelectedNetwork] = React.useState("devnet")
+    const { network, setNetwork } = useSolanaNetwork()
 
 
     const formatAddress = (address: string) => {
@@ -62,15 +75,31 @@ const AppSidebar = () => {
     const formatTimestamp = (timestamp: Date) => {
         return timestamp.toLocaleString()
     }
+
+    const deleteWallet = (walletId: string) => {
+        if (wallets.length <= 1) {
+          toast.warning("You must have at least one wallet.")
+          return
+        }
+    
+        const updatedWallets = wallets.filter((w) => w.id !== walletId)
+        setWallets(updatedWallets)
+    
+        if (selectedWallet.id === walletId) {
+          setSelectedWallet(updatedWallets[0])
+        }
+    
+        toast.success("Wallet deleted successfully!")
+      }
       
 
   return (
-      <Sidebar>
-        <SidebarHeader>
+      <Sidebar className='shadow-lg overflow-hidden'>
+        <SidebarHeader className='bg-pink-400/50 text-pink-900'>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+              <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent hover:bg-pink-100/40">
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg text-sidebar-primary-foreground bg-pink-900">
                   <WalletIcon className="size-4" />
                 </div>
                 <div className="flex flex-col gap-0.5 leading-none">
@@ -82,7 +111,7 @@ const AppSidebar = () => {
           </SidebarMenu>
         </SidebarHeader>
 
-        <SidebarContent>
+        <SidebarContent className='bg-pink-400/50'>
           <SidebarGroup>
             <SidebarGroupLabel>Wallets</SidebarGroupLabel>
             <SidebarGroupContent>
@@ -92,26 +121,27 @@ const AppSidebar = () => {
                     <SidebarMenuButton
                       isActive={selectedWallet.id === wallet.id}
                       onClick={() => setSelectedWallet(wallet)}
-                      className="flex items-center justify-between"
+                      className="flex items-center justify-between data-[state=open]:bg-pink-300/40 [state=open]:border-pink-800/30 hover:bg-pink-100/20 rounded-md transition-colors border border-pink-800/30 hover:border-pink-800/70  py-5"
                     >
                       <div className="flex flex-col items-start">
                         <span className="font-medium">{wallet.name}</span>
                         <span className="text-xs text-muted-foreground">{formatAddress(wallet.address)}</span>
                       </div>
                       <div className="flex items-center gap-1">
-                        <Badge variant="secondary" className="text-xs">
+                        <Badge variant="secondary" className="text-xs bg-transparent text-pink-800 border border-pink-800/30">
                           {wallet.balance.toFixed(2)} SOL
                         </Badge>
                         <Button
                           asChild
                           variant="ghost"
-                          size="sm"
-                          className="h-6 w-6 p-0"
+                          size="icon"
+                          className="p-1 h-6 w-6 hover:bg-pink-100/20 hover:text-pink-900 text-pink-800"
                           onClick={(e) => {
                             e.stopPropagation()
+                            deleteWallet(wallet.id)
                           }}
                         >
-                          <Trash2 className="h-3 w-3" />
+                          <Trash2 className="h-5 w-5" />
                         </Button>
                       </div>
                     </SidebarMenuButton>
@@ -122,35 +152,30 @@ const AppSidebar = () => {
           </SidebarGroup>
         </SidebarContent>
 
-        <SidebarFooter>
-          <Dialog open={isAddWalletOpen} onOpenChange={setIsAddWalletOpen}>
-            <DialogTrigger asChild>
-              <Button variant="outline" className="w-full">
-                <Plus className="mr-2 h-4 w-4" />
-                Add Wallet
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Add New Wallet</DialogTitle>
-                <DialogDescription>Create a new wallet to manage your SOL tokens.</DialogDescription>
-              </DialogHeader>
-              <div className="grid gap-4 py-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="wallet-name">Wallet Name</Label>
-                  <Input
-                    id="wallet-name"
-                    value={newWalletName}
-                    onChange={(e) => setNewWalletName(e.target.value)}
-                    placeholder="Enter wallet name"
-                  />
-                </div>
-              </div>
-              <DialogFooter>
-                <Button onClick={()=>{}}>Add Wallet</Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+        <SidebarFooter className='bg-pink-400/50 p-0'>
+          <SidebarGroup>
+            <SidebarGroupLabel>Network</SidebarGroupLabel>
+            <SidebarGroupContent>
+                <Select
+                  value={network}
+                  onValueChange={(value) => {
+                    setNetwork(value as WalletAdapterNetwork)
+                  }
+                }
+                >
+                  <SelectTrigger className="w-full rounded-md border border-pink-300 bg-pink-50 text-pink-900 focus:border-pink-500 focus:ring-0 focus:ring-pink-200">
+                    <SelectValue placeholder="Select Network" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {NETWORKS.map((net) => (
+                      <SelectItem key={net.value} value={net.value}>
+                        {net.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+            </SidebarGroupContent>
+          </SidebarGroup>
         </SidebarFooter>
 
         <SidebarRail />

@@ -34,9 +34,11 @@ export default function RootLayout({
       >
         <SidebarProvider>
           <SolanaProvider>
-            <AppSidebar/>
-            <Toaster />
-            {children}
+            <div className="flex flex-grow bg-pink-100/40 overflow-auto">
+              <AppSidebar/>
+              <Toaster />
+              {children}
+            </div>
           </SolanaProvider>
         </SidebarProvider>
       </body>
